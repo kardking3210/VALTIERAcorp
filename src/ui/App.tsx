@@ -31,42 +31,7 @@ function Reveal({children,className='',delay=0}:{children:ReactNode;className?:s
   const reduce=useReducedMotion();
   return <motion.div className={className} initial={reduce?false:{opacity:0,y:24}} whileInView={{opacity:1,y:0}} viewport={{once:true,amount:.16}} transition={{duration:reduce?0:.68,delay,ease:[.22,.7,.2,1]}}>{children}</motion.div>;
 }
-function ParticleV(){
-  const canvasRef=useRef<HTMLCanvasElement>(null);
-  const reduced=useReducedMotion();
-  useEffect(()=>{
-    const canvas=canvasRef.current,ctx=canvas?.getContext('2d');
-    if(!canvas||!ctx)return;
-    const image=new Image();image.src='/images/valtiera-v.png';
-    const count=100000, sample=document.createElement('canvas'), sampleCtx=sample.getContext('2d',{willReadFrequently:true});
-    const pointer={x:-1000,y:-1000,active:false};
-    let width=0,height=0,dpr=1,fieldX=0,fieldY=0,fieldW=0,fieldH=0,raf=0,last=0,quietAt=0,pointerUntil=0,points:any[]=[],pixels:ImageData|null=null;
-    const resize=()=>{const r=canvas.getBoundingClientRect();dpr=Math.min(window.devicePixelRatio||1,1.35);width=Math.max(1,Math.round(r.width*dpr));height=Math.max(1,Math.round(r.height*dpr));canvas.width=width;canvas.height=height;const scale=Math.min(width/420,height/350);fieldW=420*scale;fieldH=350*scale;fieldX=(width-fieldW)/2;fieldY=(height-fieldH)/2;if(points.length){for(const p of points){p.x=fieldX+p.bx*fieldW;p.y=fieldY+p.by*fieldH;p.vx=0;p.vy=0}pixels=ctx.createImageData(width,height);draw(performance.now(),false)}};
-    const draw=(now:number,animate:boolean)=>{
-      if(!ctx||!pixels)return;
-      const dt=Math.min(32,now-last||16);last=now;pointer.active=now<pointerUntil;
-      if(animate){pixels.data.fill(0);let moving=false;
-        for(let i=0;i<count;i++){const p=points[i],dx=p.x-pointer.x*dpr,dy=p.y-pointer.y*dpr,dist=Math.hypot(dx,dy);let tx=fieldX+p.bx*fieldW,ty=fieldY+p.by*fieldH;
-          if(pointer.active&&dist<180*dpr){const push=(1-dist/(180*dpr))**2*42*dpr;tx+=dx/(dist||1)*push;ty+=dy/(dist||1)*push}
-          const spring=.018*dt;p.vx=(p.vx+(tx-p.x)*spring)*.88;p.vy=(p.vy+(ty-p.y)*spring)*.88;p.x+=p.vx*dt/16;p.y+=p.vy*dt/16;if(Math.abs(p.vx)+Math.abs(p.vy)>.08)moving=true;
-          const x=p.x|0,y=p.y|0;if(x>=0&&x<width&&y>=0&&y<height){const k=(y*width+x)*4;pixels.data[k]=p.r;pixels.data[k+1]=p.g;pixels.data[k+2]=p.b;pixels.data[k+3]=p.a}
-        }
-        ctx.putImageData(pixels,0,0);
-        if(moving||pointer.active||now<quietAt)raf=requestAnimationFrame(t=>draw(t,true));else raf=0;
-      }else{
-        pixels.data.fill(0);for(const p of points){const x=(fieldX+p.bx*fieldW)|0,y=(fieldY+p.by*fieldH)|0;if(x>=0&&x<width&&y>=0&&y<height){const k=(y*width+x)*4;pixels.data[k]=p.r;pixels.data[k+1]=p.g;pixels.data[k+2]=p.b;pixels.data[k+3]=p.a}}ctx.putImageData(pixels,0,0);
-      }
-    };
-    image.onload=()=>{if(!sampleCtx)return;sample.width=420;sample.height=350;const scale=Math.min(390/image.width,320/image.height),w=image.width*scale,h=image.height*scale,x=(sample.width-w)/2,y=(sample.height-h)/2;sampleCtx.clearRect(0,0,sample.width,sample.height);sampleCtx.drawImage(image,x,y,w,h);const data=sampleCtx.getImageData(0,0,sample.width,sample.height).data,valid:number[]=[];for(let i=0;i<data.length;i+=4)if(data[i+3]>80)valid.push(i);if(!valid.length)return;
-      points=Array.from({length:count},()=>{const k=valid[Math.random()*valid.length|0],px=(k/4)%sample.width,py=Math.floor(k/4/sample.width),bx=(px+Math.random())/sample.width,by=(py+Math.random())/sample.height;return{bx,by,x:fieldX+bx*fieldW,y:fieldY+by*fieldH,vx:(Math.random()-.5)*.2,vy:(Math.random()-.5)*.2,r:data[k],g:data[k+1],b:data[k+2],a:Math.min(215,data[k+3])}});pixels=ctx!.createImageData(width,height);draw(performance.now(),false);
-    };
-    const point=(e:PointerEvent)=>{if(reduced)return;const r=canvas.getBoundingClientRect();if(e.pointerType==='touch'&&e.buttons===0)return;pointer.x=e.clientX-r.left;pointer.y=e.clientY-r.top;pointerUntil=performance.now()+150;quietAt=performance.now()+1050;if(!raf)raf=requestAnimationFrame(t=>draw(t,true))};
-    const leave=()=>{pointerUntil=0;quietAt=performance.now()+1050;if(!raf)raf=requestAnimationFrame(t=>draw(t,true))};
-    canvas.addEventListener('pointermove',point);canvas.addEventListener('pointerdown',point);canvas.addEventListener('pointerup',leave);canvas.addEventListener('pointerleave',leave);const observer=new ResizeObserver(resize);observer.observe(canvas);resize();
-    return()=>{cancelAnimationFrame(raf);observer.disconnect();canvas.removeEventListener('pointermove',point);canvas.removeEventListener('pointerdown',point);canvas.removeEventListener('pointerup',leave);canvas.removeEventListener('pointerleave',leave);image.onload=null};
-  },[reduced]);
-  return <canvas ref={canvasRef} className="particle-v" aria-hidden="true"/>;
-}function ConsultationForm(){
+function ConsultationForm(){
   const [busy,setBusy]=useState(false),[success,setSuccess]=useState(false),[error,setError]=useState('');
   const [values,setValues]=useState({name:'',email:'',company:'',industry:'',country:'',requirements:''});
   const update=(key:keyof typeof values,value:string)=>setValues(v=>({...v,[key]:value}));
@@ -112,9 +77,7 @@ function LegalDialog({page,onClose}:{page:LegalPage;onClose:()=>void}){
     <main id="main">
       <section className="hero" id="top">
         <div className="hero-topography" aria-hidden="true"><svg viewBox="0 0 1440 900" preserveAspectRatio="none"><g fill="none"><path d="M-90 155C150 3 302 66 398 188S585 370 721 257 865 70 1018 93 1275 274 1519 93"/><path d="M-95 177C132 36 293 89 381 210s189 189 321 78 180-180 319-160 260 170 501 5"/><path d="M-98 202C121 69 279 116 363 234s186 178 315 77 183-169 313-151 246 160 490 18"/><path d="M-96 230C97 103 267 145 345 258s179 162 309 77 180-151 304-134 231 150 467 32"/><path d="M-88 262C77 143 246 176 324 284s176 151 300 75 176-138 294-122 220 138 441 47"/><path d="M-75 296C46 183 223 211 302 310s171 139 290 72 167-126 279-109 210 123 416 62"/><path d="M-55 332C16 225 193 247 276 338s164 127 278 68 157-113 265-95 197 106 389 78"/><path d="M-25 371C-3 269 163 287 251 368s154 115 263 63 148-98 248-80 180 87 359 94"/></g><g className="contours-right" fill="none"><path d="M838 858c145-213 250-207 364-115s149 103 278-40"/><path d="M812 879c156-230 266-224 381-131s153 106 303-54"/><path d="M783 900c166-247 281-241 399-146s157 109 328-69"/><path d="M749 922c178-264 298-258 418-161s161 112 354-84"/><path d="M708 944c194-284 319-278 442-178s166 115 380-98"/></g></svg></div>
-        <div className="hero-wordmark" aria-hidden="true">VALTIÉRA</div>
         <div className="hero-meta"><span>COMPANY CRYPTO TRANSACTIONS</span><span>RECEIVE · REVIEW · RECONCILE</span></div>
-        <div className="hero-particle-wrap"><ParticleV/><span className="particle-caption">100,000 PARTICLES / ORIGINAL VALTIÉRA V</span><a className="particle-link particle-link-one" href="#solutions"><span>01</span> COMPANY FLOWS <ArrowUpRight size={13}/></a><a className="particle-link particle-link-two" href="#industries"><span>02</span> TAX & REPORTING <ArrowUpRight size={13}/></a></div>
         <div className="hero-card"><p className="eyebrow">PERSONALIZED SUBSCRIPTION PLATFORM</p><h1>One platform for<br/><em>company crypto.</em></h1><p className="hero-lead">Manage crypto receipts, business payments, treasury workflows and financial records in a platform configured around your company.</p><div className="hero-actions"><a className="button-orange" href="#contact">DISCUSS YOUR PLATFORM <ArrowUpRight size={15}/></a><a className="button-quiet" href="#solutions">SEE THE CAPABILITIES <ArrowDownRight size={15}/></a></div></div>
         <div className="hero-bottom"><span>VALTIÉRA / CRYPTO TRANSACTION OPERATIONS</span><a href="#about">SCROLL TO EXPLORE <ChevronDown size={13}/></a></div>
       </section>
